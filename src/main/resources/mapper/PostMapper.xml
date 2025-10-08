@@ -1,0 +1,130 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.balatro.community.mapper.PostMapper">
+
+    <!-- 结果映射，包含作者信息 -->
+    <resultMap id="PostWithAuthorMap" type="com.balatro.community.entity.Post">
+        <id property="id" column="id"/>
+        <result property="title" column="title"/>
+        <result property="content" column="content"/>
+        <result property="authorId" column="author_id"/>
+        <result property="category" column="category"/>
+        <result property="voteScore" column="vote_score"/>
+        <result property="commentCount" column="comment_count"/>
+        <result property="viewCount" column="view_count"/>
+        <result property="isPinned" column="is_pinned"/>
+        <result property="createdAt" column="created_at"/>
+        <result property="updatedAt" column="updated_at"/>
+        
+        <!-- 作者信息 -->
+        <association property="author" javaType="com.balatro.community.entity.User">
+            <id property="id" column="author_id"/>
+            <result property="username" column="author_username"/>
+            <result property="avatarUrl" column="author_avatar_url"/>
+        </association>
+    </resultMap>
+
+    <!-- 根据创建时间排序查找帖子（包含作者信息） -->
+    <select id="findAllByOrderByCreatedAtDesc" resultMap="PostWithAuthorMap">
+        SELECT p.*, u.username as author_username, u.avatar_url as author_avatar_url
+        FROM posts p
+        LEFT JOIN users u ON p.author_id = u.id
+        ORDER BY p.created_at DESC
+    </select>
+
+    <!-- 根据投票分数排序查找帖子（包含作者信息） -->
+    <select id="findAllByOrderByVoteScoreDescCreatedAtDesc" resultMap="PostWithAuthorMap">
+        SELECT p.*, u.username as author_username, u.avatar_url as author_avatar_url
+        FROM posts p
+        LEFT JOIN users u ON p.author_id = u.id
+        ORDER BY p.vote_score DESC, p.created_at DESC
+    </select>
+
+    <!-- 根据分类查找帖子（包含作者信息） -->
+    <select id="findByCategoryOrderByCreatedAtDesc" resultMap="PostWithAuthorMap">
+        SELECT p.*, u.username as author_username, u.avatar_url as author_avatar_url
+        FROM posts p
+        LEFT JOIN users u ON p.author_id = u.id
+        WHERE p.category = #{category}
+        ORDER BY p.created_at DESC
+    </select>
+
+    <!-- 根据作者查找帖子（包含作者信息） -->
+    <select id="findByAuthorOrderByCreatedAtDesc" resultMap="PostWithAuthorMap">
+        SELECT p.*, u.username as author_username, u.avatar_url as author_avatar_url
+        FROM posts p
+        LEFT JOIN users u ON p.author_id = u.id
+        WHERE p.author_id = #{authorId}
+        ORDER BY p.created_at DESC
+    </select>
+
+    <!-- 搜索帖子（包含作者信息） -->
+    <select id="searchPosts" resultMap="PostWithAuthorMap">
+        SELECT p.*, u.username as author_username, u.avatar_url as author_avatar_url
+        FROM posts p
+        LEFT JOIN users u ON p.author_id = u.id
+        WHERE (LOWER(p.title) LIKE LOWER(CONCAT('%', #{keyword}, '%')) OR 
+              LOWER(p.content) LIKE LOWER(CONCAT('%', #{keyword}, '%')))
+        ORDER BY p.created_at DESC
+    </select>
+
+    <!-- 查找置顶帖子（包含作者信息） -->
+    <select id="findPinnedPosts" resultMap="PostWithAuthorMap">
+        SELECT p.*, u.username as author_username, u.avatar_url as author_avatar_url
+        FROM posts p
+        LEFT JOIN users u ON p.author_id = u.id
+        WHERE p.is_pinned = true
+        ORDER BY p.created_at DESC
+    </select>
+
+    <!-- 查找热门帖子（包含作者信息） -->
+    <select id="findPopularPosts" resultMap="PostWithAuthorMap">
+        SELECT p.*, u.username as author_username, u.avatar_url as author_avatar_url
+        FROM posts p
+        LEFT JOIN users u ON p.author_id = u.id
+        WHERE p.vote_score >= #{minScore}
+        ORDER BY p.vote_score DESC, p.created_at DESC
+    </select>
+
+    <!-- 根据分类和投票分数排序查找帖子（包含作者信息） -->
+    <select id="findByCategoryOrderByVoteScoreDescCreatedAtDesc" resultMap="PostWithAuthorMap">
+        SELECT p.*, u.username as author_username, u.avatar_url as author_avatar_url
+        FROM posts p
+        LEFT JOIN users u ON p.author_id = u.id
+        WHERE p.category = #{category}
+        ORDER BY p.vote_score DESC, p.created_at DESC
+    </select>
+
+    <!-- 统计用户的帖子数量 -->
+    <select id="countByAuthor" resultType="long">
+        SELECT COUNT(*) FROM posts WHERE author_id = #{authorId}
+    </select>
+
+    <!-- 统计分类的帖子数量 -->
+    <select id="countByCategory" resultType="long">
+        SELECT COUNT(*) FROM posts WHERE category = #{category}
+    </select>
+
+    <!-- 原子更新投票分数 -->
+    <update id="updateVoteScore">
+        UPDATE posts SET vote_score = vote_score + #{score} WHERE id = #{id}
+    </update>
+
+    <!-- 原子更新评论数量 -->
+    <update id="updateCommentCount">
+        UPDATE posts SET comment_count = comment_count + #{count} WHERE id = #{id}
+    </update>
+
+    <!-- 根据ID列表查找帖子（包含作者信息） -->
+    <select id="findPostsByIds" resultMap="PostWithAuthorMap">
+        SELECT p.*, u.username as author_username, u.avatar_url as author_avatar_url
+        FROM posts p
+        LEFT JOIN users u ON p.author_id = u.id
+        WHERE p.id IN
+        <foreach collection="postIds" item="postId" open="(" separator="," close=")">
+            #{postId}
+        </foreach>
+        ORDER BY p.created_at DESC
+    </select>
+
+</mapper>
