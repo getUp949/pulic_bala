@@ -20,7 +20,7 @@ import java.util.*;
  * AI助手控制器
  */
 @RestController
-@RequestMapping("/ai")
+@RequestMapping("/api/ai")
 @CrossOrigin(origins = "*")
 public class AIAssistantController {
     

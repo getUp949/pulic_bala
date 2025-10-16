@@ -4,6 +4,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.stereotype.Service;
 
+import java.util.Map;
 import java.util.concurrent.TimeUnit;
 
 /**
@@ -51,6 +52,13 @@ public class RedisService {
             return ((Integer) userId).longValue();
         } else if (userId instanceof Number) {
             return ((Number) userId).longValue();
+        } else if (userId instanceof String) {
+            // 处理字符串类型
+            try {
+                return Long.parseLong((String) userId);
+            } catch (NumberFormatException e) {
+                return null;
+            }
         } else {
             // 尝试字符串转换
             try {
@@ -67,7 +75,24 @@ public class RedisService {
     public UserInfo getUserInfo(Long userId) {
         String userKey = USER_PREFIX + userId;
         Object userInfo = redisTemplate.opsForValue().get(userKey);
-        return userInfo != null ? (UserInfo) userInfo : null;
+        if (userInfo == null) {
+            return null;
+        }
+        
+        // 处理不同的类型转换
+        if (userInfo instanceof UserInfo) {
+            return (UserInfo) userInfo;
+        } else if (userInfo instanceof Map) {
+            // 如果是Map类型，转换为UserInfo对象
+            Map<?, ?> map = (Map<?, ?>) userInfo;
+            UserInfo info = new UserInfo();
+            info.setUserId(map.get("userId") != null ? Long.valueOf(map.get("userId").toString()) : null);
+            info.setUsername(map.get("username") != null ? map.get("username").toString() : null);
+            info.setRole(map.get("role") != null ? map.get("role").toString() : null);
+            return info;
+        } else {
+            return null;
+        }
     }
     
     /**

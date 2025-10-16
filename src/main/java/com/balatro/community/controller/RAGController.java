@@ -1,22 +1,25 @@
 package com.balatro.community.controller;
 
 import com.balatro.community.service.RAGService;
+import com.balatro.community.annotation.LoginRequired;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 
 /**
  * RAG系统REST API控制器
  * 提供文档管理、检索和问答功能
  */
 @RestController
-@RequestMapping("/rag")
+@RequestMapping("/api/rag")
 @CrossOrigin(origins = {"http://localhost:3000", "http://127.0.0.1:3000"})
 public class RAGController {
     
@@ -26,9 +29,44 @@ public class RAGController {
     private RAGService ragService;
     
     /**
+     * 获取文档列表
+     */
+    @GetMapping("/documents")
+    @LoginRequired(admin = true, description = "获取文档列表需要管理员权限")
+    public ResponseEntity<Map<String, Object>> getDocuments(
+            @RequestParam(defaultValue = "1") int page,
+            @RequestParam(defaultValue = "20") int size) {
+        try {
+            logger.info("获取文档列表请求，页码: {}, 大小: {}", page, size);
+            
+            RAGService.DocumentListResult result = ragService.getDocuments(page, size);
+            
+            Map<String, Object> response = new HashMap<>();
+            response.put("success", true);
+            response.put("content", result.getDocuments());
+            response.put("total", result.getTotal());
+            response.put("page", page);
+            response.put("size", size);
+            response.put("totalPages", (int) Math.ceil((double) result.getTotal() / size));
+            
+            return ResponseEntity.ok(response);
+            
+        } catch (Exception e) {
+            logger.error("获取文档列表时发生异常", e);
+            
+            Map<String, Object> response = new HashMap<>();
+            response.put("success", false);
+            response.put("message", "获取文档列表失败: " + e.getMessage());
+            
+            return ResponseEntity.badRequest().body(response);
+        }
+    }
+
+    /**
      * 添加单个文档
      */
     @PostMapping("/documents")
+    @LoginRequired(admin = true, description = "添加文档需要管理员权限")
     public ResponseEntity<Map<String, Object>> addDocument(@RequestBody DocumentRequest request) {
         try {
             logger.info("添加文档请求，ID: {}", request.getDocumentId());
@@ -61,6 +99,7 @@ public class RAGController {
      * 批量添加文档
      */
     @PostMapping("/documents/batch")
+    @LoginRequired(admin = true, description = "批量添加文档需要管理员权限")
     public ResponseEntity<Map<String, Object>> addDocuments(@RequestBody BatchDocumentRequest request) {
         try {
             logger.info("批量添加文档请求，数量: {}", request.getDocuments().size());
@@ -159,9 +198,123 @@ public class RAGController {
     }
     
     /**
+     * 文件上传添加文档
+     */
+    @PostMapping("/documents/upload")
+    @LoginRequired(admin = true, description = "上传文档需要管理员权限")
+    public ResponseEntity<Map<String, Object>> uploadDocument(
+            @RequestParam("file") MultipartFile file,
+            @RequestParam(value = "type", defaultValue = "text") String type) {
+        try {
+            logger.info("上传文档请求，文件名: {}, 类型: {}", file.getOriginalFilename(), type);
+            
+            if (file.isEmpty()) {
+                Map<String, Object> response = new HashMap<>();
+                response.put("success", false);
+                response.put("message", "文件不能为空");
+                return ResponseEntity.badRequest().body(response);
+            }
+            
+            // 读取文件内容
+            String content = new String(file.getBytes(), "UTF-8");
+            String documentId = UUID.randomUUID().toString();
+            
+            // 构建元数据
+            Map<String, Object> metadata = new HashMap<>();
+            metadata.put("filename", file.getOriginalFilename());
+            metadata.put("type", type);
+            metadata.put("size", file.getSize());
+            metadata.put("uploadTime", System.currentTimeMillis());
+            
+            // 添加文档
+            ragService.addDocument(documentId, content, metadata);
+            
+            Map<String, Object> response = new HashMap<>();
+            response.put("success", true);
+            response.put("message", "文档上传成功");
+            response.put("documentId", documentId);
+            response.put("filename", file.getOriginalFilename());
+            
+            return ResponseEntity.ok(response);
+            
+        } catch (Exception e) {
+            logger.error("上传文档时发生异常", e);
+            
+            Map<String, Object> response = new HashMap<>();
+            response.put("success", false);
+            response.put("message", "上传文档失败: " + e.getMessage());
+            
+            return ResponseEntity.badRequest().body(response);
+        }
+    }
+
+    /**
+     * 批量文件上传
+     */
+    @PostMapping("/documents/batch-upload")
+    @LoginRequired(admin = true, description = "批量上传文档需要管理员权限")
+    public ResponseEntity<Map<String, Object>> batchUploadDocuments(
+            @RequestParam("files") MultipartFile[] files,
+            @RequestParam(value = "type", defaultValue = "text") String type) {
+        try {
+            logger.info("批量上传文档请求，文件数量: {}, 类型: {}", files.length, type);
+            
+            if (files.length == 0) {
+                Map<String, Object> response = new HashMap<>();
+                response.put("success", false);
+                response.put("message", "请选择文件");
+                return ResponseEntity.badRequest().body(response);
+            }
+            
+            List<RAGService.Document> documents = new java.util.ArrayList<>();
+            
+            for (MultipartFile file : files) {
+                if (!file.isEmpty()) {
+                    String content = new String(file.getBytes(), "UTF-8");
+                    String documentId = UUID.randomUUID().toString();
+                    
+                    Map<String, Object> metadata = new HashMap<>();
+                    metadata.put("filename", file.getOriginalFilename());
+                    metadata.put("type", type);
+                    metadata.put("size", file.getSize());
+                    metadata.put("uploadTime", System.currentTimeMillis());
+                    
+                    documents.add(new RAGService.Document(documentId, content, metadata));
+                }
+            }
+            
+            if (documents.isEmpty()) {
+                Map<String, Object> response = new HashMap<>();
+                response.put("success", false);
+                response.put("message", "没有有效的文件");
+                return ResponseEntity.badRequest().body(response);
+            }
+            
+            ragService.addDocuments(documents);
+            
+            Map<String, Object> response = new HashMap<>();
+            response.put("success", true);
+            response.put("message", "批量上传成功");
+            response.put("count", documents.size());
+            
+            return ResponseEntity.ok(response);
+            
+        } catch (Exception e) {
+            logger.error("批量上传文档时发生异常", e);
+            
+            Map<String, Object> response = new HashMap<>();
+            response.put("success", false);
+            response.put("message", "批量上传失败: " + e.getMessage());
+            
+            return ResponseEntity.badRequest().body(response);
+        }
+    }
+
+    /**
      * 删除文档
      */
     @DeleteMapping("/documents/{documentId}")
+    @LoginRequired(admin = true, description = "删除文档需要管理员权限")
     public ResponseEntity<Map<String, Object>> removeDocument(@PathVariable String documentId) {
         try {
             logger.info("删除文档请求，ID: {}", documentId);

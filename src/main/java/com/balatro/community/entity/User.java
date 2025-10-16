@@ -58,6 +58,16 @@ public class User {
     @TableField(exist = false)
     private List<Vote> votes = new ArrayList<>();
     
+    // 关注相关字段（非数据库字段）
+    @TableField(exist = false)
+    private int followingCount = 0;  // 关注数量
+    
+    @TableField(exist = false)
+    private int followerCount = 0;   // 粉丝数量
+    
+    @TableField(exist = false)
+    private boolean isFollowing = false;  // 当前用户是否已关注此用户
+    
     // 构造函数
     public User() {}
     

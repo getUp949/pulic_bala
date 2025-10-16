@@ -7,11 +7,9 @@ import com.balatro.community.dto.CommentResponse;
 import com.balatro.community.entity.Post;
 import com.balatro.community.entity.User;
 import com.balatro.community.entity.Comment;
-import com.balatro.community.entity.PostTag;
 import com.balatro.community.service.PostService;
 import com.balatro.community.service.UserService;
 import com.balatro.community.service.CommentService;
-import com.balatro.community.service.PostTagService;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
@@ -29,7 +27,7 @@ import java.util.stream.Collectors;
  * 帖子控制器
  */
 @RestController
-@RequestMapping("/posts")
+@RequestMapping("/api/posts")
 @CrossOrigin(origins = "*")
 public class PostController {
     
@@ -42,8 +40,6 @@ public class PostController {
     @Autowired
     private CommentService commentService;
     
-    @Autowired
-    private PostTagService postTagService;
 
     /**
      * 为PostResponse添加评论数据的辅助方法
@@ -81,10 +77,6 @@ public class PostController {
         handlerMapping.getHandlerMethods().forEach((k,v) -> System.out.println(k + " : " + v));
     }
 */
-    @GetMapping("/test")
-    public String test() {
-        return "ok";
-    }
 
     /**
      * 创建帖子
@@ -104,7 +96,8 @@ public class PostController {
                 postRequest.getTitle(),
                 postRequest.getContent(),
                 postRequest.getCategory(),
-                user.getId()
+                user.getId(),
+                postRequest.getImages()
             );
             
             PostResponse response = new PostResponse(post);
@@ -437,55 +430,28 @@ public class PostController {
         }
     }
     
-    // ==================== 标签相关接口 ====================
     
     /**
-     * 获取所有标签
+     * 获取当前用户的帖子
      */
-    @GetMapping("/tags")
-    public ResponseEntity<?> getAllTags() {
-        try {
-            List<String> tags = postTagService.getAllTagNames();
-            return ResponseEntity.ok(tags);
-        } catch (Exception e) {
-            Map<String, String> error = new HashMap<>();
-            error.put("error", e.getMessage());
-            return ResponseEntity.badRequest().body(error);
-        }
-    }
-    
-    /**
-     * 获取热门标签
-     */
-    @GetMapping("/tags/popular")
-    public ResponseEntity<?> getPopularTags(@RequestParam(defaultValue = "10") int limit) {
-        try {
-            List<Map<String, Object>> tagData = postTagService.getPopularTags(limit);
-            List<String> tags = tagData.stream()
-                    .map(tag -> (String) tag.get("tagName"))
-                    .collect(Collectors.toList());
-            return ResponseEntity.ok(tags);
-        } catch (Exception e) {
-            Map<String, String> error = new HashMap<>();
-            error.put("error", e.getMessage());
-            return ResponseEntity.badRequest().body(error);
-        }
-    }
-    
-    /**
-     * 根据标签获取帖子
-     */
-    @GetMapping("/tags/{tagName}")
-    public ResponseEntity<?> getPostsByTag(
-            @PathVariable String tagName,
+    @GetMapping("/my-posts")
+    @LoginRequired(description = "获取我的帖子需要登录")
+    public ResponseEntity<?> getMyPosts(
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size,
             @RequestParam(defaultValue = "false") boolean includeComments,
             @RequestParam(defaultValue = "0") int commentPage,
-            @RequestParam(defaultValue = "5") int commentSize) {
+            @RequestParam(defaultValue = "5") int commentSize,
+            HttpServletRequest request) {
         
         try {
-            Page<Post> posts = postService.getPostsByTag(tagName, page, size);
+            Long userId = (Long) request.getAttribute("userId");
+            User user = userService.findById(userId);
+            if (user == null) {
+                throw new RuntimeException("用户不存在");
+            }
+            
+            Page<Post> posts = postService.getPostsByAuthor(userId, page, size);
             List<PostResponse> responses = posts.getRecords().stream()
                     .map(PostResponse::new)
                     .collect(Collectors.toList());
@@ -506,145 +472,6 @@ public class PostController {
             
             return ResponseEntity.ok(result);
             
-        } catch (Exception e) {
-            Map<String, String> error = new HashMap<>();
-            error.put("error", e.getMessage());
-            return ResponseEntity.badRequest().body(error);
-        }
-    }
-    
-    /**
-     * 根据多个标签获取帖子（交集）
-     */
-    @GetMapping("/tags/search")
-    public ResponseEntity<?> getPostsByTags(
-            @RequestParam List<String> tags,
-            @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "20") int size,
-            @RequestParam(defaultValue = "false") boolean includeComments,
-            @RequestParam(defaultValue = "0") int commentPage,
-            @RequestParam(defaultValue = "5") int commentSize) {
-        
-        try {
-            Page<Post> posts = postService.getPostsByTags(tags, page, size);
-            List<PostResponse> responses = posts.getRecords().stream()
-                    .map(PostResponse::new)
-                    .collect(Collectors.toList());
-            
-            // 如果需要包含评论数据
-            if (includeComments) {
-                for (PostResponse response : responses) {
-                    addCommentsToPostResponse(response, commentPage, commentSize);
-                }
-            }
-            
-            Map<String, Object> result = new HashMap<>();
-            result.put("content", responses);
-            result.put("totalElements", posts.getTotal());
-            result.put("totalPages", posts.getPages());
-            result.put("currentPage", posts.getCurrent());
-            result.put("size", posts.getSize());
-            
-            return ResponseEntity.ok(result);
-            
-        } catch (Exception e) {
-            Map<String, String> error = new HashMap<>();
-            error.put("error", e.getMessage());
-            return ResponseEntity.badRequest().body(error);
-        }
-    }
-    
-    /**
-     * 为帖子添加标签
-     */
-    @PostMapping("/{id}/tags")
-    @LoginRequired(description = "添加标签需要登录")
-    public ResponseEntity<?> addTagsToPost(@PathVariable Long id, 
-                                         @RequestBody List<String> tagNames,
-                                         HttpServletRequest request) {
-        try {
-            Long userId = (Long) request.getAttribute("userId");
-            User user = userService.findById(userId);
-            if (user == null) {
-                throw new RuntimeException("用户不存在");
-            }
-            
-            Post post = postService.getById(id);
-            if (post == null) {
-                throw new RuntimeException("帖子不存在");
-            }
-            
-            // 检查权限
-            if (!post.getAuthorId().equals(user.getId())) {
-                Map<String, String> error = new HashMap<>();
-                error.put("error", "无权限为此帖子添加标签");
-                return ResponseEntity.badRequest().body(error);
-            }
-            
-            postTagService.addTagsToPost(id, tagNames);
-            Map<String, String> success = new HashMap<>();
-            success.put("message", "标签添加成功");
-            return ResponseEntity.ok(success);
-            
-        } catch (Exception e) {
-            Map<String, String> error = new HashMap<>();
-            error.put("error", e.getMessage());
-            return ResponseEntity.badRequest().body(error);
-        }
-    }
-    
-    /**
-     * 删除帖子的标签
-     */
-    @DeleteMapping("/{id}/tags")
-    @LoginRequired(description = "删除标签需要登录")
-    public ResponseEntity<?> removeTagsFromPost(@PathVariable Long id, 
-                                              @RequestBody List<String> tagNames,
-                                              HttpServletRequest request) {
-        try {
-            Long userId = (Long) request.getAttribute("userId");
-            User user = userService.findById(userId);
-            if (user == null) {
-                throw new RuntimeException("用户不存在");
-            }
-            
-            Post post = postService.getById(id);
-            if (post == null) {
-                throw new RuntimeException("帖子不存在");
-            }
-            
-            // 检查权限
-            if (!post.getAuthorId().equals(user.getId())) {
-                Map<String, String> error = new HashMap<>();
-                error.put("error", "无权限删除此帖子的标签");
-                return ResponseEntity.badRequest().body(error);
-            }
-            
-            for (String tagName : tagNames) {
-                postTagService.removeTag(id, tagName);
-            }
-            Map<String, String> success = new HashMap<>();
-            success.put("message", "标签删除成功");
-            return ResponseEntity.ok(success);
-            
-        } catch (Exception e) {
-            Map<String, String> error = new HashMap<>();
-            error.put("error", e.getMessage());
-            return ResponseEntity.badRequest().body(error);
-        }
-    }
-    
-    /**
-     * 获取帖子的标签
-     */
-    @GetMapping("/{id}/tags")
-    public ResponseEntity<?> getPostTags(@PathVariable Long id) {
-        try {
-            List<PostTag> postTags = postTagService.getTagsByPostId(id);
-            List<String> tags = postTags.stream()
-                    .map(PostTag::getTagName)
-                    .collect(Collectors.toList());
-            return ResponseEntity.ok(tags);
         } catch (Exception e) {
             Map<String, String> error = new HashMap<>();
             error.put("error", e.getMessage());

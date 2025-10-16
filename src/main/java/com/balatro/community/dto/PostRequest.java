@@ -4,6 +4,8 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 import lombok.Data;
 
+import java.util.List;
+
 /**
  * 帖子请求DTO
  */
@@ -19,6 +21,8 @@ public class PostRequest {
     
     private String category = "general";
     
+    private List<String> images; // 图片URL列表
+    
     // 构造函数
     public PostRequest() {}
     
@@ -26,6 +30,13 @@ public class PostRequest {
         this.title = title;
         this.content = content;
         this.category = category;
+    }
+    
+    public PostRequest(String title, String content, String category, List<String> images) {
+        this.title = title;
+        this.content = content;
+        this.category = category;
+        this.images = images;
     }
     
 }

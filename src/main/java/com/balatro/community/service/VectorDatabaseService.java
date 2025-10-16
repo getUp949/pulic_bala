@@ -359,14 +359,19 @@ public class VectorDatabaseService {
                 List<SearchResult> results = new ArrayList<>();
                 for (JsonElement element : resultArray) {
                     JsonObject result = element.getAsJsonObject();
-                    String id = result.get("id").getAsString();
-                    float score = result.get("score").getAsFloat();
+                    JsonElement idElement = result.get("id");
+                    String id = idElement != null ? idElement.getAsString() : "unknown";
+                    
+                    JsonElement scoreElement = result.get("score");
+                    float score = scoreElement != null ? scoreElement.getAsFloat() : 0.0f;
                     
                     Map<String, Object> payload = new HashMap<>();
                     if (result.has("payload")) {
                         JsonObject payloadJson = result.getAsJsonObject("payload");
                         for (Map.Entry<String, JsonElement> entry : payloadJson.entrySet()) {
-                            payload.put(entry.getKey(), entry.getValue().getAsString());
+                            if (entry.getValue() != null) {
+                                payload.put(entry.getKey(), entry.getValue().getAsString());
+                            }
                         }
                     }
                     
@@ -440,14 +445,33 @@ public class VectorDatabaseService {
                 JsonObject jsonResponse = JsonParser.parseString(responseBody).getAsJsonObject();
                 JsonObject result = jsonResponse.getAsJsonObject("result");
                 
-                // 未命名向量配置的解析路径
-                int vectorSize = result.getAsJsonObject("config")
-                        .getAsJsonObject("params")
-                        .getAsJsonObject("vectors")
-                        .get("size").getAsInt();
+                // 安全获取向量大小，处理可能为null的情况
+                int vectorSize = 0;
+                try {
+                    JsonObject config = result.getAsJsonObject("config");
+                    if (config != null) {
+                        JsonObject params = config.getAsJsonObject("params");
+                        if (params != null) {
+                            JsonObject vectors = params.getAsJsonObject("vectors");
+                            if (vectors != null) {
+                                JsonElement sizeElement = vectors.get("size");
+                                if (sizeElement != null) {
+                                    vectorSize = sizeElement.getAsInt();
+                                }
+                            }
+                        }
+                    }
+                } catch (Exception e) {
+                    logger.warn("获取向量大小时发生异常，使用默认值0", e);
+                    vectorSize = 0;
+                }
                 
-                long vectorsCount = result.get("vectors_count").getAsLong();
-                long indexedVectorsCount = result.get("indexed_vectors_count").getAsLong();
+                // 安全获取向量计数，处理可能为null的情况
+                JsonElement vectorsCountElement = result.get("vectors_count");
+                long vectorsCount = vectorsCountElement != null ? vectorsCountElement.getAsLong() : 0L;
+                
+                JsonElement indexedVectorsCountElement = result.get("indexed_vectors_count");
+                long indexedVectorsCount = indexedVectorsCountElement != null ? indexedVectorsCountElement.getAsLong() : 0L;
                 
                 return new CollectionInfo(vectorSize, vectorsCount, indexedVectorsCount);
             }
@@ -455,6 +479,109 @@ public class VectorDatabaseService {
         } catch (Exception e) {
             logger.error("获取集合信息时发生异常", e);
             throw new RuntimeException("获取集合信息时发生异常", e);
+        }
+    }
+    
+    /**
+     * 获取文档列表
+     * @param page 页码
+     * @param size 每页大小
+     * @return 文档列表
+     */
+    public List<Map<String, Object>> getDocuments(int page, int size) {
+        try {
+            int offset = (page - 1) * size;
+            
+            Request request = new Request.Builder()
+                    .url(baseUrl + "/collections/" + collectionName + "/points/scroll")
+                    .post(RequestBody.create(
+                            "{\"limit\": " + size + ", \"offset\": " + offset + "}",
+                            MediaType.get("application/json; charset=utf-8")
+                    ))
+                    .build();
+            
+            try (Response response = httpClient.newCall(request).execute()) {
+                if (!response.isSuccessful()) {
+                    String errorBody = response.body() != null ? response.body().string() : "未知错误";
+                    throw new RuntimeException("获取文档列表失败: " + response.code() + " - " + errorBody);
+                }
+                
+                String responseBody = response.body().string();
+                JsonObject jsonResponse = JsonParser.parseString(responseBody).getAsJsonObject();
+                JsonArray points = jsonResponse.getAsJsonObject("result").getAsJsonArray("points");
+                
+                List<Map<String, Object>> documents = new ArrayList<>();
+                for (int i = 0; i < points.size(); i++) {
+                    JsonObject point = points.get(i).getAsJsonObject();
+                    JsonElement idElement = point.get("id");
+                    String id = idElement != null ? idElement.getAsString() : "unknown";
+                    JsonObject payload = point.getAsJsonObject("payload");
+                    
+                    Map<String, Object> doc = new HashMap<>();
+                    doc.put("document_id", id);
+                    
+                    if (payload != null) {
+                        if (payload.has("content")) {
+                            JsonElement contentElement = payload.get("content");
+                            if (contentElement != null) {
+                                doc.put("content", contentElement.getAsString());
+                            }
+                        }
+                        if (payload.has("filename")) {
+                            JsonElement filenameElement = payload.get("filename");
+                            if (filenameElement != null) {
+                                doc.put("filename", filenameElement.getAsString());
+                            }
+                        }
+                        if (payload.has("type")) {
+                            JsonElement typeElement = payload.get("type");
+                            if (typeElement != null) {
+                                doc.put("type", typeElement.getAsString());
+                            }
+                        }
+                        if (payload.has("size")) {
+                            JsonElement sizeElement = payload.get("size");
+                            if (sizeElement != null) {
+                                doc.put("size", sizeElement.getAsLong());
+                            }
+                        }
+                        if (payload.has("uploadTime")) {
+                            JsonElement uploadTimeElement = payload.get("uploadTime");
+                            if (uploadTimeElement != null) {
+                                doc.put("uploadTime", uploadTimeElement.getAsLong());
+                            }
+                        }
+                        if (payload.has("timestamp")) {
+                            JsonElement timestampElement = payload.get("timestamp");
+                            if (timestampElement != null) {
+                                doc.put("timestamp", timestampElement.getAsLong());
+                            }
+                        }
+                    }
+                    
+                    documents.add(doc);
+                }
+                
+                return documents;
+            }
+            
+        } catch (Exception e) {
+            logger.error("获取文档列表时发生异常", e);
+            throw new RuntimeException("获取文档列表时发生异常", e);
+        }
+    }
+    
+    /**
+     * 获取文档总数
+     * @return 文档总数
+     */
+    public long getDocumentCount() {
+        try {
+            CollectionInfo info = getCollectionInfo();
+            return info.getVectorsCount();
+        } catch (Exception e) {
+            logger.error("获取文档总数时发生异常", e);
+            return 0;
         }
     }
     

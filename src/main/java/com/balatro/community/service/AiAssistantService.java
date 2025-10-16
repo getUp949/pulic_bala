@@ -4,8 +4,8 @@ import com.balatro.community.dto.AIChatRequest;
 import com.balatro.community.dto.AIChatResponse;
 import com.balatro.community.entity.AIChatMessage;
 import com.balatro.community.entity.AIChatSession;
-import com.balatro.community.repository.AIChatMessageRepository;
-import com.balatro.community.repository.AIChatSessionRepository;
+import com.balatro.community.mapper.AIChatMessageMapper;
+import com.balatro.community.mapper.AIChatSessionMapper;
 import com.balatro.community.mapper.UserMapper;
 import dev.langchain4j.data.message.ChatMessage;
 import dev.langchain4j.data.message.UserMessage;
@@ -29,10 +29,10 @@ import java.util.stream.Collectors;
 public class AiAssistantService {
     
     @Autowired
-    private AIChatSessionRepository sessionRepository;
+    private AIChatSessionMapper sessionRepository;
     
     @Autowired
-    private AIChatMessageRepository messageRepository;
+    private AIChatMessageMapper messageRepository;
     
     @Autowired
     private UserMapper userMapper;

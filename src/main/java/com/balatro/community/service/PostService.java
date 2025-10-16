@@ -23,8 +23,12 @@ public class PostService extends ServiceImpl<PostMapper, Post> {
     @Autowired
     private UserService userService;
     
+    
     @Autowired
-    private PostTagService postTagService;
+    private PostImageService postImageService;
+    
+    @Autowired
+    private NotificationService notificationService;
     
     /**
      * 创建帖子
@@ -35,10 +39,10 @@ public class PostService extends ServiceImpl<PostMapper, Post> {
     }
     
     /**
-     * 创建帖子（带标签）
+     * 创建帖子（带图片）
      */
     @CacheEvict(value = "posts", allEntries = true)
-    public Post createPost(String title, String content, String category, Long authorId, List<String> tags) {
+    public Post createPost(String title, String content, String category, Long authorId, List<String> images) {
         User author = userService.findById(authorId);
         if (author == null) {
             throw new RuntimeException("用户不存在");
@@ -56,21 +60,31 @@ public class PostService extends ServiceImpl<PostMapper, Post> {
         
         save(post);
         
-        // 添加标签
-        if (tags != null && !tags.isEmpty()) {
-            postTagService.addTagsToPost(post.getId(), tags);
+        // 添加图片
+        if (images != null && !images.isEmpty()) {
+            postImageService.addImagesToPost(post.getId(), images);
+        }
+        
+        // 发送通知给所有关注者
+        try {
+            notificationService.sendPostNotificationToFollowers(authorId, post.getId(), title);
+        } catch (Exception e) {
+            System.err.println("发送帖子通知失败: " + e.getMessage());
         }
         
         return post;
     }
+    
     
     /**
      * 根据ID获取帖子
      */
     @Cacheable(value = "posts", key = "#id")
     public Post getPostById(Long id) {
-        Post post = getById(id);
+        Post post = baseMapper.findPostByIdWithAuthor(id);
         if (post != null) {
+            // 加载图片
+            post.setImages(postImageService.getImagesByPostId(id));
             // 增加浏览量
             incrementViewCount(id);
         }
@@ -120,36 +134,6 @@ public class PostService extends ServiceImpl<PostMapper, Post> {
         return baseMapper.searchPosts(pageParam, keyword);
     }
     
-    /**
-     * 根据标签获取帖子
-     */
-    @Cacheable(value = "posts", key = "'tag-' + #tagName + '-' + #page + '-' + #size")
-    public Page<Post> getPostsByTag(String tagName, int page, int size) {
-        List<Long> postIds = postTagService.getPostIdsByTagName(tagName);
-        if (postIds.isEmpty()) {
-            return new Page<>(page, size);
-        }
-        
-        Page<Post> pageParam = new Page<>(page, size);
-        return baseMapper.findPostsByIds(pageParam, postIds);
-    }
-    
-    /**
-     * 根据多个标签获取帖子（交集）
-     */
-    public Page<Post> getPostsByTags(List<String> tagNames, int page, int size) {
-        if (tagNames == null || tagNames.isEmpty()) {
-            return new Page<>(page, size);
-        }
-        
-        List<Long> postIds = postTagService.getPostIdsByTagNames(tagNames, tagNames.size());
-        if (postIds.isEmpty()) {
-            return new Page<>(page, size);
-        }
-        
-        Page<Post> pageParam = new Page<>(page, size);
-        return baseMapper.findPostsByIds(pageParam, postIds);
-    }
     
     /**
      * 获取置顶帖子
@@ -172,14 +156,6 @@ public class PostService extends ServiceImpl<PostMapper, Post> {
      */
     @CacheEvict(value = "posts", allEntries = true)
     public Post updatePost(Long id, String title, String content, String category) {
-        return updatePost(id, title, content, category, null);
-    }
-    
-    /**
-     * 更新帖子（带标签）
-     */
-    @CacheEvict(value = "posts", allEntries = true)
-    public Post updatePost(Long id, String title, String content, String category, List<String> tags) {
         Post post = getById(id);
         if (post == null) {
             throw new RuntimeException("帖子不存在");
@@ -191,13 +167,9 @@ public class PostService extends ServiceImpl<PostMapper, Post> {
         
         updateById(post);
         
-        // 更新标签
-        if (tags != null) {
-            postTagService.updatePostTags(id, tags);
-        }
-        
         return post;
     }
+    
     
     /**
      * 删除帖子

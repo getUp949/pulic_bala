@@ -12,7 +12,7 @@ import java.util.Map;
  * 社区统计控制器
  */
 @RestController
-@RequestMapping("/stats")
+@RequestMapping("/api/stats")
 @CrossOrigin(origins = "*")
 public class StatsController {
 
@@ -99,6 +99,8 @@ public class StatsController {
         }
     }
 }
+
+
 
 
 

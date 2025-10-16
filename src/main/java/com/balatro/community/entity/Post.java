@@ -43,6 +43,10 @@ public class Post {
     @TableField("is_pinned")
     private Boolean isPinned = false;
     
+    // 图片列表 - 通过关联查询获取
+    @TableField(exist = false)
+    private List<PostImage> images;
+    
     @TableField(value = "created_at", fill = FieldFill.INSERT)
     private LocalDateTime createdAt;
     
@@ -59,8 +63,6 @@ public class Post {
     @TableField(exist = false)
     private List<Vote> votes = new ArrayList<>();
     
-    @TableField(exist = false)
-    private List<PostTag> tags = new ArrayList<>();
     
     // 构造函数
     public Post() {}

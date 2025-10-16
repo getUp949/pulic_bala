@@ -351,6 +351,52 @@ public class RAGService {
     }
     
     /**
+     * 获取文档列表
+     * @param page 页码
+     * @param size 每页大小
+     * @return 文档列表结果
+     */
+    public DocumentListResult getDocuments(int page, int size) {
+        try {
+            logger.info("获取文档列表，页码: {}, 大小: {}", page, size);
+            
+            // 从向量数据库获取文档列表
+            List<Map<String, Object>> documents = vectorDatabaseService.getDocuments(page, size);
+            long total = vectorDatabaseService.getDocumentCount();
+            
+            // 转换为Document对象
+            List<Document> documentList = documents.stream()
+                    .map(doc -> {
+                        String id = (String) doc.get("document_id");
+                        String content = (String) doc.get("content");
+                        
+                        // 构建元数据
+                        Map<String, Object> metadata = new HashMap<>();
+                        metadata.put("filename", doc.get("filename"));
+                        metadata.put("type", doc.get("type"));
+                        metadata.put("size", doc.get("size"));
+                        metadata.put("uploadTime", doc.get("uploadTime"));
+                        metadata.put("timestamp", doc.get("timestamp"));
+                        
+                        return new Document(id, content, metadata);
+                    })
+                    .collect(Collectors.toList());
+            
+            DocumentListResult result = new DocumentListResult();
+            result.setDocuments(documentList);
+            result.setTotal(total);
+            
+            logger.info("获取文档列表成功，总数: {}, 当前页: {}", total, documentList.size());
+            
+            return result;
+            
+        } catch (Exception e) {
+            logger.error("获取文档列表时发生异常", e);
+            throw new RuntimeException("获取文档列表时发生异常", e);
+        }
+    }
+    
+    /**
      * 获取系统统计信息
      * @return 统计信息
      */
@@ -484,5 +530,26 @@ public class RAGService {
         public void setIndexedDocuments(long indexedDocuments) { this.indexedDocuments = indexedDocuments; }
         public int getVectorSize() { return vectorSize; }
         public void setVectorSize(int vectorSize) { this.vectorSize = vectorSize; }
+    }
+    
+    /**
+     * 文档列表结果类
+     */
+    public static class DocumentListResult {
+        private List<Document> documents;
+        private long total;
+        
+        public DocumentListResult() {}
+        
+        public DocumentListResult(List<Document> documents, long total) {
+            this.documents = documents;
+            this.total = total;
+        }
+        
+        // Getters and Setters
+        public List<Document> getDocuments() { return documents; }
+        public void setDocuments(List<Document> documents) { this.documents = documents; }
+        public long getTotal() { return total; }
+        public void setTotal(long total) { this.total = total; }
     }
 }

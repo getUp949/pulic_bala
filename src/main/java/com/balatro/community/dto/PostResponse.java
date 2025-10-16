@@ -1,6 +1,7 @@
 package com.balatro.community.dto;
 
 import com.balatro.community.entity.Post;
+import com.balatro.community.entity.PostImage;
 import lombok.Data;
 
 import java.io.Serializable;
@@ -24,6 +25,9 @@ public class PostResponse implements Serializable {
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
     
+    // 图片列表
+    private List<String> images;
+    
     // 作者信息
     private Long authorId;
     private String authorUsername;
@@ -31,6 +35,7 @@ public class PostResponse implements Serializable {
     
     // 评论列表
     private List<CommentResponse> comments;
+    
     
     // 构造函数
     public PostResponse() {}
@@ -46,6 +51,13 @@ public class PostResponse implements Serializable {
         this.isPinned = post.getIsPinned();
         this.createdAt = post.getCreatedAt();
         this.updatedAt = post.getUpdatedAt();
+        
+        // 处理图片
+        if (post.getImages() != null && !post.getImages().isEmpty()) {
+            this.images = post.getImages().stream()
+                    .map(PostImage::getImageUrl)
+                    .toList();
+        }
         
         if (post.getAuthor() != null) {
             this.authorId = post.getAuthor().getId();

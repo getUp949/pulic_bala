@@ -1,4 +1,4 @@
-package com.balatro.community.repository;
+package com.balatro.community.mapper;
 
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
@@ -15,7 +15,7 @@ import java.util.List;
  * AI聊天会话Repository
  */
 @Mapper
-public interface AIChatSessionRepository extends BaseMapper<AIChatSession> {
+public interface AIChatSessionMapper extends BaseMapper<AIChatSession> {
     
     /**
      * 根据会话ID查找会话

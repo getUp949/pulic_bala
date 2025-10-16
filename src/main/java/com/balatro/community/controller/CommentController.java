@@ -23,7 +23,7 @@ import java.util.stream.Collectors;
  * 评论控制器
  */
 @RestController
-@RequestMapping("/comments")
+@RequestMapping("/api/comments")
 @CrossOrigin(origins = "*")
 public class CommentController {
     

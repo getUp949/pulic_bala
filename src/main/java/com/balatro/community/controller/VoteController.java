@@ -22,7 +22,7 @@ import java.util.stream.Collectors;
  * 投票控制器
  */
 @RestController
-@RequestMapping("/votes")
+@RequestMapping("/api/votes")
 @CrossOrigin(origins = "*")
 public class VoteController {
     

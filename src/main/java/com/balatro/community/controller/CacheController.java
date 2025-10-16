@@ -13,7 +13,7 @@ import java.util.Map;
  * 缓存管理控制器（管理员功能）
  */
 @RestController
-@RequestMapping("/admin/cache")
+@RequestMapping("/api/admin/cache")
 @CrossOrigin(origins = "*")
 public class CacheController {
     
@@ -67,17 +67,20 @@ public class CacheController {
     @LoginRequired(admin = true, description = "获取缓存信息需要管理员权限")
     public ResponseEntity<?> getCacheInfo() {
         try {
-            Map<String, Object> info = new HashMap<>();
+            // 获取详细的缓存统计信息
+            Map<String, Object> cacheStats = cacheService.getCacheStats();
             
-            // 这里可以添加更多缓存统计信息
-            info.put("message", "缓存服务正常运行");
-            info.put("timestamp", System.currentTimeMillis());
+            // 添加成功标识
+            cacheStats.put("success", true);
+            cacheStats.put("message", "缓存统计信息获取成功");
             
-            return ResponseEntity.ok(info);
+            return ResponseEntity.ok(cacheStats);
             
         } catch (Exception e) {
-            Map<String, String> error = new HashMap<>();
+            Map<String, Object> error = new HashMap<>();
+            error.put("success", false);
             error.put("error", "获取缓存信息失败: " + e.getMessage());
+            error.put("timestamp", System.currentTimeMillis());
             return ResponseEntity.badRequest().body(error);
         }
     }

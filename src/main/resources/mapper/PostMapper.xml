@@ -127,4 +127,12 @@
         ORDER BY p.created_at DESC
     </select>
 
+    <!-- 根据ID查找帖子详情（包含作者信息） -->
+    <select id="findPostByIdWithAuthor" resultMap="PostWithAuthorMap">
+        SELECT p.*, u.username as author_username, u.avatar_url as author_avatar_url
+        FROM posts p
+        LEFT JOIN users u ON p.author_id = u.id
+        WHERE p.id = #{id}
+    </select>
+
 </mapper>

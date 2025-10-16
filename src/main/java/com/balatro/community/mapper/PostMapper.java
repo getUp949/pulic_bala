@@ -85,6 +85,11 @@ public interface PostMapper extends BaseMapper<Post> {
     Page<Post> findPostsByIds(Page<Post> page, @Param("postIds") List<Long> postIds);
     
     /**
+     * 根据ID查找帖子详情（包含作者信息）
+     */
+    Post findPostByIdWithAuthor(@Param("id") Long id);
+    
+    /**
      * 统计热门帖子数量（投票分数大于10）
      */
     @Select("SELECT COUNT(*) FROM posts WHERE vote_score > 10")
